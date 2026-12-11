@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bốc Đề Thi — Không Trùng Câu</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <!-- KaTeX (optional CDN for math rendering; gracefully degrades if offline) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <!-- ==================== MÀN HÌNH ĐĂNG NHẬP ==================== -->
+  <div id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="login-logo">Đ</div>
+        <h2>Đăng nhập Hệ thống Bốc Đề Thi</h2>
+        <p>Tài khoản Tổ bộ môn chỉ xem môn của mình • Tài khoản Admin quản lý &amp; lưu trữ đề gốc tất cả các môn</p>
+      </div>
+
+      <div id="login-error" class="alert alert-danger" style="display: none;"></div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-username">Tên đăng nhập</label>
+          <input type="text" class="form-control" id="login-username" placeholder="VD: admin, toan, vatli, hoahoc..." required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Mật khẩu</label>
+          <input type="password" class="form-control" id="login-password" placeholder="Nhập mật khẩu..." required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 6px;" id="btn-login-submit">
+          Đăng nhập
+        </button>
+      </form>
+
+      <details class="account-hint-box">
+        <summary>Danh sách tài khoản mặc định (bấm để điền nhanh)</summary>
+        <div>Mật khẩu mặc định của tất cả tài khoản là <code>123</code> (Admin có thể đổi mật khẩu sau khi đăng nhập):</div>
+        <div class="account-hint-grid" id="login-quick-accounts">
+          <div class="account-hint-item" data-fill-user="admin"><strong>admin</strong> — Quản trị (Tất cả môn)</div>
+          <div class="account-hint-item" data-fill-user="toan"><strong>toan</strong> — Toán học</div>
+          <div class="account-hint-item" data-fill-user="vatli"><strong>vatli</strong> — Vật lí</div>
+          <div class="account-hint-item" data-fill-user="hoahoc"><strong>hoahoc</strong> — Hóa học</div>
+          <div class="account-hint-item" data-fill-user="sinhhoc"><strong>sinhhoc</strong> — Sinh học</div>
+          <div class="account-hint-item" data-fill-user="lichsu"><strong>lichsu</strong> — Lịch sử</div>
+          <div class="account-hint-item" data-fill-user="diali"><strong>diali</strong> — Địa lí</div>
+          <div class="account-hint-item" data-fill-user="gdktpl"><strong>gdktpl</strong> — GDKT &amp; PL</div>
+          <div class="account-hint-item" data-fill-user="tinhoc"><strong>tinhoc</strong> — Tin học</div>
+          <div class="account-hint-item" data-fill-user="congnghe"><strong>congnghe</strong> — Công nghệ</div>
+          <div class="account-hint-item" data-fill-user="tienganh"><strong>tienganh</strong> — Tiếng Anh</div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- ==================== ỨNG DỤNG CHÍNH (SAU ĐĂNG NHẬP) ==================== -->
+  <div id="app-shell" style="display: none;">
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">Đ</div>
+        <div>
+          <h1>Bốc Đề Thi</h1>
+          <p>Nạp đề mã hóa • Bốc nhiều đề không trùng câu • Cấu trúc chuẩn 2025</p>
+        </div>
+      </div>
+
+      <nav class="step-tabs" role="tablist">
+        <!-- Tabs cho tài khoản Tổ bộ môn -->
+        <button class="step-tab active subject-only-tab" data-tab="bank" role="tab">
+          1. Ngân hàng đề <span class="badge" id="badge-bank-count">0</span>
+        </button>
+        <button class="step-tab subject-only-tab" data-tab="config" role="tab">
+          2. Cấu hình &amp; Bốc đề <span class="badge" id="badge-config-status">—</span>
+        </button>
+        <button class="step-tab subject-only-tab" data-tab="results" role="tab">
+          3. Kết quả đề đã bốc <span class="badge" id="badge-results-count">0</span>
+        </button>
+
+        <!-- Tabs dành riêng cho Admin (không cấu hình bốc đề) -->
+        <button class="step-tab admin-only-tab" data-tab="vault" id="tab-btn-vault" role="tab" style="display: none;">
+          🏛️ Tiến độ &amp; Kho đề gốc <span class="badge" id="badge-vault-count">0</span>
+        </button>
+        <button class="step-tab admin-only-tab" data-tab="accounts" id="tab-btn-accounts" role="tab" style="display: none;">
+          🔐 Quản lý môn &amp; Tài khoản
+        </button>
+      </nav>
+
+      <div class="user-menu">
+        <span class="user-role-badge" id="header-role-badge">ADMIN</span>
+        <strong id="header-user-name">Admin</strong>
+        <button type="button" class="btn-header-ghost" id="btn-open-change-pw">Đổi MK</button>
+        <button type="button" class="btn-header-ghost" id="btn-logout">Đăng xuất</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Thanh chọn môn thi độc lập (Chỉ hiển thị cho Admin) -->
+  <div class="subject-bar no-print" id="subject-bar">
+    <div class="subject-bar-inner">
+      <span class="subject-bar-label">📚 Chọn môn thi (Admin):</span>
+      <div class="subject-pills" id="subject-pills"></div>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- Banner hiển thị môn đang thao tác -->
+    <div class="subject-context-banner no-print" id="subject-context-banner">
+      <div>
+        <div class="subject-context-title">
+          <span>Đang làm việc với môn:</span>
+          <span class="tag tag-p1" style="font-size: 0.88rem; padding: 3px 10px;" id="active-subject-name">Toán học</span>
+        </div>
+        <div class="subject-context-meta" id="active-subject-desc">Cấu trúc chuẩn THPT 2025: 12 TN • 4 Đ/S • 6 TLN • 90 phút — Ngân hàng &amp; đề bốc tách biệt theo từng môn.</div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-outline btn-sm" id="btn-reset-subject-preset" title="Khôi phục cấu trúc THPT mặc định của môn này">Khôi phục cấu trúc chuẩn môn</button>
+        <button class="btn btn-danger-outline btn-sm" id="btn-delete-custom-subject" style="display: none;">Xóa môn tùy chỉnh này</button>
+      </div>
+    </div>
+    <!-- ==================== TAB 1: NGÂN HÀNG ĐỀ MÃ HÓA ==================== -->
+    <section id="panel-bank" class="tab-panel active">
+      <div class="stats-grid">
+        <div class="stat-card total">
+          <div class="stat-label">Tổng câu duy nhất</div>
+          <div class="stat-value" id="stat-total">0</div>
+          <div class="stat-meta" id="stat-dup-info">Chưa nạp đề nào</div>
+        </div>
+        <div class="stat-card p1">
+          <div class="stat-label">Phần I — Trắc nghiệm (A/B/C/D)</div>
+          <div class="stat-value" id="stat-p1">0</div>
+          <div class="stat-meta">Nhiều phương án lựa chọn</div>
+        </div>
+        <div class="stat-card p2">
+          <div class="stat-label">Phần II — Đúng / Sai (a/b/c/d)</div>
+          <div class="stat-value" id="stat-p2">0</div>
+          <div class="stat-meta">Mỗi câu 4 ý nhận định</div>
+        </div>
+        <div class="stat-card p3">
+          <div class="stat-label">Phần III — Trả lời ngắn</div>
+          <div class="stat-value" id="stat-p3">0</div>
+          <div class="stat-meta">Điền kết quả số / đáp án</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Nạp các file đề mã hóa vào ngân hàng</div>
+            <div class="card-subtitle">Hỗ trợ nạp cùng lúc nhiều file <strong>.docx</strong> (Word), <strong>.tex</strong> (LaTeX ex_test), <strong>.txt</strong>, <strong>.md</strong> hoặc <strong>.json</strong>. Tự động lọc câu trùng lặp.</div>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-primary btn-sm" id="btn-load-sample">Nạp bộ đề mẫu (<span id="lbl-sample-subject">Toán học</span>)</button>
+            <button class="btn btn-outline btn-sm" id="btn-open-paste">Dán văn bản trực tiếp</button>
+            <button class="btn btn-outline btn-sm" id="btn-download-template">Tải file mẫu (.docx)</button>
+            <button class="btn btn-outline btn-sm" id="btn-open-guide">Hướng dẫn định dạng</button>
+          </div>
+        </div>
+
+        <div class="dropzone" id="dropzone">
+          <div class="dropzone-icon">📂</div>
+          <h3>Kéo thả các file đề mã hóa vào đây hoặc bấm để chọn file</h3>
+          <p>Có thể chọn cùng lúc nhiều file đề • Tự động nhận diện Phần I, II, III, mã câu hỏi [2D1N1-1], [NB/TH/VD] và đáp án gạch chân / dấu *</p>
+          <input type="file" id="file-input" multiple accept=".docx,.tex,.txt,.md,.json" hidden />
+        </div>
+
+        <div id="upload-feedback" style="margin-top: 14px;"></div>
+
+        <div id="source-files-wrap" style="display: none; margin-top: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <strong style="font-size: 0.86rem; color: var(--text-muted);">Các nguồn đề đã nạp:</strong>
+            <div class="btn-group">
+              <button class="btn btn-outline btn-sm" id="btn-export-bank-json">Sao lưu ngân hàng (.json)</button>
+              <button class="btn btn-danger-outline btn-sm" id="btn-clear-bank">Xóa toàn bộ ngân hàng</button>
+              <button class="btn btn-success btn-sm" id="btn-goto-config">Tiếp tục: Cấu hình bốc đề →</button>
+            </div>
+          </div>
+          <div class="file-list" id="source-files-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Danh sách câu hỏi trong ngân hàng (<span id="filtered-count">0</span>)</div>
+        </div>
+
+        <div class="filter-bar">
+          <select class="form-control" id="filter-part">
+            <option value="ALL">Tất cả các phần</option>
+            <option value="P1">Phần I (Trắc nghiệm 4 lựa chọn)</option>
+            <option value="P2">Phần II (Đúng / Sai)</option>
+            <option value="P3">Phần III (Trả lời ngắn)</option>
+          </select>
+          <select class="form-control" id="filter-level">
+            <option value="ALL">Tất cả mức độ</option>
+            <option value="NB">Nhận biết (NB)</option>
+            <option value="TH">Thông hiểu (TH)</option>
+            <option value="VD">Vận dụng (VD)</option>
+            <option value="KHAC">Chưa phân mức</option>
+          </select>
+          <select class="form-control" id="filter-topic">
+            <option value="ALL">Tất cả mã chủ đề</option>
+          </select>
+          <input type="search" class="form-control" id="filter-search" placeholder="Tìm theo nội dung câu hỏi, mã câu, tên file..." />
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 50px;">#</th>
+                <th style="width: 110px;">Phần</th>
+                <th style="width: 140px;">Mã hóa / Mức</th>
+                <th>Nội dung câu hỏi</th>
+                <th style="width: 120px;">Đáp án</th>
+                <th style="width: 140px;">Nguồn</th>
+                <th style="width: 60px;"></th>
+              </tr>
+            </thead>
+            <tbody id="bank-table-body">
+              <tr>
+                <td colspan="7">
+                  <div class="empty-state">
+                    <h3>Ngân hàng câu hỏi đang trống</h3>
+                    <p>Hãy nạp file đề mã hóa ở trên hoặc bấm <strong>"Nạp bộ đề mẫu (Toán THPT)"</strong> để trải nghiệm ngay.</p>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: CẤU HÌNH & BỐC ĐỀ THPT ==================== -->
+    <section id="panel-config" class="tab-panel">
+      <!-- Khung báo trạng thái Đủ / Không đủ ngân hàng -->
+      <div id="capacity-alert-container"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">1. Cấu trúc đề thi môn <span id="lbl-config-subject">Toán học</span> (THPT 2025)</div>
+            <div class="card-subtitle">Đã tự động áp dụng cấu trúc chuẩn THPT của môn đang chọn. Bạn vẫn có thể chỉnh số lượng câu nếu muốn.</div>
+          </div>
+        </div>
+
+        <div class="grid-3" id="simple-counts-box">
+          <div class="form-group">
+            <label for="cfg-p1">Số câu Phần I (Trắc nghiệm 4 lựa chọn) / đề</label>
+            <input type="number" class="form-control" id="cfg-p1" min="0" max="100" value="12" />
+          </div>
+          <div class="form-group">
+            <label for="cfg-p2">Số câu Phần II (Đúng/Sai 4 ý) / đề</label>
+            <input type="number" class="form-control" id="cfg-p2" min="0" max="50" value="4" />
+          </div>
+          <div class="form-group">
+            <label for="cfg-p3">Số câu Phần III (Trả lời ngắn) / đề</label>
+            <input type="number" class="form-control" id="cfg-p3" min="0" max="50" value="6" />
+          </div>
+        </div>
+
+        <div style="margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--border);">
+          <label class="checkbox-row" style="font-weight: 600;">
+            <input type="checkbox" id="cfg-use-matrix" />
+            Bật chế độ bốc nâng cao theo Ma trận Mã hóa &amp; Mức độ (NB / TH / VD)
+          </label>
+          <div id="matrix-editor-wrap" style="display: none; margin-top: 12px;">
+            <div class="btn-group" style="margin-bottom: 10px;">
+              <button class="btn btn-outline btn-sm" id="btn-add-matrix-row">+ Thêm dòng quy tắc ma trận</button>
+              <button class="btn btn-outline btn-sm" id="btn-auto-matrix">Tự động gợi ý từ ngân hàng hiện có</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Phần thi</th>
+                    <th>Mã chủ đề</th>
+                    <th>Mức độ</th>
+                    <th style="width: 130px;">Số câu / đề</th>
+                    <th style="width: 140px;">Hiện có / Cần</th>
+                    <th style="width: 60px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="matrix-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">2. Số lượng đề cần bốc &amp; Tùy chọn trộn</div>
+          </div>
+
+          <div class="form-group">
+            <label for="cfg-num-exams">Số lượng đề cần bốc trong 1 lần (đảm bảo không trùng câu giữa các đề)</label>
+            <input type="number" class="form-control" id="cfg-num-exams" min="1" max="100" value="2" style="font-size: 1.1rem; font-weight: 700;" />
+            <div class="quick-nums">
+              <span style="font-size: 0.78rem; color: var(--text-muted); align-self: center;">Chọn nhanh:</span>
+              <button type="button" class="quick-num-btn" data-num="1">1 đề</button>
+              <button type="button" class="quick-num-btn" data-num="2">2 đề</button>
+              <button type="button" class="quick-num-btn" data-num="3">3 đề</button>
+              <button type="button" class="quick-num-btn" data-num="4">4 đề</button>
+              <button type="button" class="quick-num-btn" data-num="6">6 đề</button>
+              <button type="button" class="quick-num-btn" data-num="8">8 đề</button>
+              <button type="button" class="quick-num-btn" id="btn-pick-max">Bốc tối đa</button>
+            </div>
+          </div>
+
+          <div class="grid-2" style="gap: 12px;">
+            <div class="form-group">
+              <label for="cfg-start-code">Mã đề bắt đầu</label>
+              <input type="number" class="form-control" id="cfg-start-code" min="100" max="999" value="101" />
+            </div>
+            <div class="form-group" style="display: flex; align-items: flex-end; padding-bottom: 6px;">
+              <label class="checkbox-row" style="margin: 0;">
+                <input type="checkbox" id="cfg-random-codes" />
+                Sinh mã đề ngẫu nhiên (3 chữ số)
+              </label>
+            </div>
+          </div>
+
+          <div style="margin-top: 8px;">
+            <label class="checkbox-row">
+              <input type="checkbox" id="cfg-shuffle-options" checked />
+              Đảo thứ tự phương án A, B, C, D ở Phần I (tự cập nhật đáp án)
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="cfg-shuffle-statements" />
+              Đảo thứ tự các ý a), b), c), d) ở Phần II
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="cfg-shuffle-order" checked />
+              Xáo trộn thứ tự câu hỏi trong từng phần
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">3. Thông tin tiêu đề đề thi (hiển thị khi in / xuất Word)</div>
+          </div>
+          <div class="grid-2" style="gap: 12px;">
+            <div class="form-group">
+              <label for="meta-dept">Sở GD&amp;ĐT / Đơn vị chủ quản</label>
+              <input type="text" class="form-control" id="meta-dept" value="SỞ GIÁO DỤC VÀ ĐÀO TẠO" />
+            </div>
+            <div class="form-group">
+              <label for="meta-school">Trường THPT</label>
+              <input type="text" class="form-control" id="meta-school" value="TRƯỜNG THPT CHUYÊN" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="meta-title">Tên kỳ thi</label>
+            <input type="text" class="form-control" id="meta-title" value="KỲ THI THỬ TỐT NGHIỆP TRUNG HỌC PHỔ THÔNG" />
+          </div>
+          <div class="grid-3" style="gap: 12px;">
+            <div class="form-group">
+              <label for="meta-subject">Môn thi</label>
+              <input type="text" class="form-control" id="meta-subject" value="TOÁN" />
+            </div>
+            <div class="form-group">
+              <label for="meta-duration">Thời gian (phút)</label>
+              <input type="number" class="form-control" id="meta-duration" min="15" max="180" value="90" />
+            </div>
+            <div class="form-group">
+              <label for="meta-year">Năm học</label>
+              <input type="text" class="form-control" id="meta-year" value="NĂM HỌC 2025 - 2026" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bảng chi tiết đối chiếu khả năng đáp ứng của ngân hàng -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Bảng đối chiếu khả năng đáp ứng của ngân hàng đề</div>
+          <button class="btn btn-primary btn-lg" id="btn-generate-exams">
+            🎲 Bốc đề thi ngay
+          </button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Thành phần cấu trúc</th>
+                <th>Số câu / 1 đề</th>
+                <th>Tổng cần cho <span id="lbl-num-exams">2</span> đề</th>
+                <th>Ngân hàng hiện có</th>
+                <th>Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody id="capacity-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: KẾT QUẢ BỘ ĐỀ ĐÃ BỐC ==================== -->
+    <section id="panel-results" class="tab-panel">
+      <div id="results-empty" class="card empty-state">
+        <h3>Chưa có bộ đề nào được bốc</h3>
+        <p style="margin-bottom: 16px;">Hãy nạp đề mã hóa ở Bước 1, thiết lập số lượng đề ở Bước 2 rồi bấm <strong>"Bốc đề thi ngay"</strong>.</p>
+        <button class="btn btn-primary" id="btn-back-to-config">Đi tới Cấu hình &amp; Bốc đề</button>
+      </div>
+
+      <div id="results-content" style="display: none;">
+        <div id="audit-banner" class="no-print"></div>
+
+        <div class="card no-print">
+          <div class="card-header" style="margin-bottom: 12px;">
+            <div class="card-title">Quản lý &amp; Xuất bộ đề thi</div>
+            <div class="btn-group">
+              <button class="btn btn-primary" id="btn-open-submit-admin" style="background: #7c3aed;">📤 Gửi bộ đề gốc về Admin lưu trữ</button>
+              <button class="btn btn-success" id="btn-download-zip">📦 Tải tất cả đề + Đáp án (.ZIP)</button>
+              <button class="btn btn-outline" id="btn-download-current-docx">📄 Tải đề đang xem (.DOCX)</button>
+              <button class="btn btn-outline" id="btn-download-key-docx">🔑 Tải bảng đáp án (.DOCX)</button>
+              <button class="btn btn-outline" id="btn-print-exam">🖨️ In / Lưu PDF</button>
+            </div>
+          </div>
+
+          <div id="submit-status-banner"></div>
+
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+            <div class="exam-switcher" id="exam-switcher" style="margin-bottom: 0;"></div>
+            <div class="btn-group">
+              <label class="checkbox-row" style="margin: 0;">
+                <input type="checkbox" id="toggle-show-answers" />
+                Hiện đáp án
+              </label>
+              <label class="checkbox-row" style="margin: 0;">
+                <input type="checkbox" id="toggle-show-codes" />
+                Hiện mã hóa câu
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div id="exam-preview-area"></div>
+      </div>
+
+      <!-- Lịch sử các đợt đã gửi về Admin (hiển thị cho môn đang xem) -->
+      <div class="card no-print" id="subject-submissions-card" style="margin-top: 20px; display: none;">
+        <div class="card-header">
+          <div class="card-title">📜 Lịch sử các bộ đề gốc môn <span id="lbl-history-subject"></span> đã gửi về Admin</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Thời gian gửi</th>
+                <th>Người gửi</th>
+                <th>Ghi chú đợt thi</th>
+                <th>Các mã đề</th>
+                <th>Kiểm chứng</th>
+              </tr>
+            </thead>
+            <tbody id="subject-submissions-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB ADMIN 1: TIẾN ĐỘ CÁC MÔN & KHO ĐỀ GỐC ==================== -->
+    <section id="panel-vault" class="tab-panel">
+      <!-- Thống kê tổng quan tiến độ -->
+      <div class="stats-grid no-print">
+        <div class="stat-card total">
+          <div class="stat-label">Tổng số bộ môn</div>
+          <div class="stat-value" id="admin-stat-total-subjects">0</div>
+          <div class="stat-meta">Môn thi THPT đang quản lý</div>
+        </div>
+        <div class="stat-card p3">
+          <div class="stat-label">Môn đã gửi đề gốc</div>
+          <div class="stat-value" id="admin-stat-submitted-subjects">0</div>
+          <div class="stat-meta" id="admin-stat-progress-pct">Tiến độ: 0%</div>
+        </div>
+        <div class="stat-card p1">
+          <div class="stat-label">Đợt đề gốc đã nhận</div>
+          <div class="stat-value" id="admin-stat-total-batches">0</div>
+          <div class="stat-meta">Lưu trữ bền vững trên máy chủ</div>
+        </div>
+        <div class="stat-card p2">
+          <div class="stat-label">Tổng mã đề gốc</div>
+          <div class="stat-value" id="admin-stat-total-exams">0</div>
+          <div class="stat-meta">Đã kiểm chứng 0 câu trùng lặp</div>
+        </div>
+      </div>
+
+      <!-- Bảng theo dõi tiến độ từng bộ môn -->
+      <div class="card no-print">
+        <div class="card-header">
+          <div>
+            <div class="card-title">📊 Tiến độ bốc đề &amp; nộp đề gốc của tất cả các bộ môn</div>
+            <div class="card-subtitle">Theo dõi trạng thái nạp ngân hàng, bốc đề và gửi đề gốc về Admin của từng tổ bộ môn.</div>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-outline btn-sm" id="btn-refresh-admin-dashboard">↻ Cập nhật tiến độ</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Bộ môn</th>
+                <th>Cấu trúc THPT</th>
+                <th>Ngân hàng đã nạp</th>
+                <th>Trạng thái tiến độ</th>
+                <th>Đề gốc đã gửi về Admin</th>
+                <th>Cập nhật gần nhất</th>
+              </tr>
+            </thead>
+            <tbody id="admin-progress-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Kho lưu trữ Bộ Đề Gốc -->
+      <div class="card no-print">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🏛️ Kho lưu trữ Bộ Đề Gốc từ các bộ môn gửi về</div>
+            <div class="card-subtitle">Xem trực tiếp, đối chiếu đáp án hoặc tải file Word (.ZIP) các bộ đề gốc đã nộp.</div>
+          </div>
+          <div class="btn-group">
+            <select class="form-control" id="vault-filter-subject" style="width: auto; min-width: 180px;">
+              <option value="ALL">Tất cả các môn</option>
+            </select>
+            <button class="btn btn-outline btn-sm" id="btn-refresh-vault">↻ Tải lại</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Thời gian gửi</th>
+                <th>Môn thi</th>
+                <th>Người gửi</th>
+                <th>Ghi chú đợt thi</th>
+                <th>Số đề &amp; Mã đề</th>
+                <th>Kiểm chứng</th>
+                <th style="width: 220px;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="vault-table-body">
+              <tr><td colspan="7"><div class="empty-state"><p>Chưa có bộ đề gốc nào được gửi về.</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Khung xem chi tiết 1 bộ đề gốc trong Kho Admin -->
+      <div id="vault-detail-card" class="card" style="display: none;">
+        <div class="card-header no-print">
+          <div>
+            <div class="card-title" id="vault-detail-title">Chi tiết bộ đề gốc</div>
+            <div class="card-subtitle" id="vault-detail-meta"></div>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-success btn-sm" id="btn-vault-download-zip">📦 Tải gói Word + Đáp án (.ZIP)</button>
+            <button class="btn btn-outline btn-sm" id="btn-vault-print">🖨️ In / PDF</button>
+            <button class="btn btn-outline btn-sm" id="btn-vault-close-detail">Đóng xem trước</button>
+          </div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;" class="no-print">
+          <div class="exam-switcher" id="vault-exam-switcher" style="margin-bottom:0;"></div>
+          <div class="btn-group">
+            <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="vault-show-answers" checked /> Hiện đáp án</label>
+            <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="vault-show-codes" /> Hiện mã câu</label>
+          </div>
+        </div>
+        <div id="vault-preview-area"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB ADMIN 2: QUẢN LÝ MÔN & TÀI KHOẢN ==================== -->
+    <section id="panel-accounts" class="tab-panel">
+      <div class="card no-print">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🔐 Quản lý tài khoản đăng nhập (Admin &amp; Các bộ môn)</div>
+            <div class="card-subtitle">Mỗi môn có 1 tài khoản riêng chỉ xem và bốc đề của môn đó. Admin có thể thêm môn mới hoặc đặt lại mật khẩu.</div>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-primary btn-sm" id="btn-admin-add-subject">+ Thêm môn &amp; Tài khoản mới</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tên đăng nhập</th>
+                <th>Tên hiển thị</th>
+                <th>Vai trò / Phạm vi</th>
+                <th style="width: 240px;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+  </div> <!-- end #app-shell -->
+
+  <!-- Modal Dán văn bản trực tiếp -->
+  <div class="modal-backdrop" id="modal-paste">
+    <div class="modal-box">
+      <div class="card-header">
+        <div class="card-title">Dán nội dung đề mã hóa trực tiếp</div>
+        <button class="btn btn-outline btn-sm" data-close-modal="modal-paste">Đóng</button>
+      </div>
+      <div class="form-group">
+        <label for="paste-source-name">Tên nguồn đề</label>
+        <input type="text" class="form-control" id="paste-source-name" value="Đề dán trực tiếp" />
+      </div>
+      <div class="form-group">
+        <label for="paste-content">Nội dung đề (hỗ trợ chuẩn Text PHẦN I/II/III hoặc LaTeX \begin{ex})</label>
+        <textarea class="form-control" id="paste-content" placeholder="PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn.&#10;Câu 1. [2D1N1-1] [NB] Nội dung câu hỏi...&#10;*A. Phương án đúng&#10;B. Phương án B&#10;C. Phương án C&#10;D. Phương án D"></textarea>
+      </div>
+      <div class="btn-group" style="justify-content: flex-end;">
+        <button class="btn btn-outline" data-close-modal="modal-paste">Hủy</button>
+        <button class="btn btn-primary" id="btn-submit-paste">Phân tích &amp; Nạp vào ngân hàng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Hướng dẫn định dạng -->
+  <div class="modal-backdrop" id="modal-guide">
+    <div class="modal-box">
+      <div class="card-header">
+        <div class="card-title">Hướng dẫn định dạng đề mã hóa</div>
+        <button class="btn btn-outline btn-sm" data-close-modal="modal-guide">Đóng</button>
+      </div>
+      <div style="font-size: 0.9rem; line-height: 1.65;">
+        <p style="margin-bottom: 10px;"><strong>Quy tắc mẫu chuẩn khi nạp ngân hàng đề (Word <code>.docx</code> hoặc <code>.txt</code>):</strong></p>
+        <ul style="margin-left: 20px; margin-bottom: 14px;">
+          <li><strong>PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn.</strong><br/>
+            Mỗi câu bắt đầu bằng <code>Câu 1.</code>, <code>Câu 2.</code>... Các phương án <code>A.</code> <code>B.</code> <code>C.</code> <code>D.</code> có thể nằm trên 4 dòng riêng hoặc cùng hàng cách nhau bằng phím Tab.<br/>
+            Đáp án đúng trong Word chỉ cần <strong>gạch chân</strong> (<u>A</u>.), <strong>bôi đỏ</strong>, <strong>highlight</strong>, hoặc thêm dấu <code>*</code> trước chữ cái (<code>*A.</code>).
+          </li>
+          <li><strong>PHẦN II. Câu trắc nghiệm đúng sai.</strong><br/>
+            Mỗi câu bắt đầu bằng <code>Câu 1.</code>, có 4 ý <code>a)</code>, <code>b)</code>, <code>c)</code>, <code>d)</code>. Ý <strong>Đúng</strong> được <strong>gạch chân</strong> chữ cái (<u>a)</u>), <strong>bôi đỏ</strong>, <strong>highlight</strong>, đặt dấu <code>*a)</code> hoặc ghi <code>(Đ)</code>/<code>(S)</code> ở cuối ý.
+          </li>
+          <li><strong>PHẦN III. Câu trắc nghiệm trả lời ngắn.</strong><br/>
+            Mỗi câu bắt đầu bằng <code>Câu 1.</code>, dòng đáp án ghi theo quy tắc chuẩn: <code>A. &lt;giá trị đáp án&gt;</code> (VD: <code>A. 2</code>, <code>A. 0.33</code>, <code>A. 0.75</code>). Cũng hỗ trợ <code>Đáp án: ...</code>.
+          </li>
+          <li><strong>Hình ảnh minh họa / đồ thị:</strong> Chèn trực tiếp ảnh vào trong câu hỏi của file Word <code>.docx</code> — hệ thống tự động đọc ảnh, hiển thị trên web và giữ nguyên ảnh khi xuất ra file Word mới!</li>
+          <li><strong>Mã hóa câu hỏi (tùy chọn):</strong> Có thể thêm mã như <code>[2D1N1-1]</code>, <code>[NB]</code>, <code>[TH]</code>, <code>[VD]</code> ngay sau <code>Câu 1.</code> để dùng chế độ lọc Ma trận; hoặc để trống nếu chỉ bốc theo 3 phần THPT.</li>
+        </ul>
+        <p style="font-size: 0.84rem; color: var(--text-muted);">Ngoài ra vẫn hỗ trợ nạp file LaTeX <code>.tex</code> chuẩn <code>ex_test</code> và sao lưu <code>.json</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Thêm môn thi tùy chỉnh -->
+  <div class="modal-backdrop" id="modal-add-subject">
+    <div class="modal-box" style="max-width: 520px;">
+      <div class="card-header">
+        <div class="card-title">Thêm môn thi mới</div>
+        <button class="btn btn-outline btn-sm" data-close-modal="modal-add-subject">Đóng</button>
+      </div>
+      <div class="form-group">
+        <label for="new-subj-name">Tên môn thi (VD: Ngữ văn, Tiếng Pháp, Khoa học tự nhiên...)</label>
+        <input type="text" class="form-control" id="new-subj-name" placeholder="Nhập tên môn thi..." />
+      </div>
+      <div class="grid-2" style="gap: 12px;">
+        <div class="form-group">
+          <label for="new-subj-duration">Thời gian làm bài (phút)</label>
+          <input type="number" class="form-control" id="new-subj-duration" min="15" max="180" value="50" />
+        </div>
+        <div class="form-group">
+          <label for="new-subj-p1">Số câu Phần I (TN 4 lựa chọn)</label>
+          <input type="number" class="form-control" id="new-subj-p1" min="0" max="100" value="18" />
+        </div>
+      </div>
+      <div class="grid-2" style="gap: 12px;">
+        <div class="form-group">
+          <label for="new-subj-p2">Số câu Phần II (Đúng/Sai)</label>
+          <input type="number" class="form-control" id="new-subj-p2" min="0" max="50" value="4" />
+        </div>
+        <div class="form-group">
+          <label for="new-subj-p3">Số câu Phần III (Trả lời ngắn)</label>
+          <input type="number" class="form-control" id="new-subj-p3" min="0" max="50" value="6" />
+        </div>
+      </div>
+      <div class="grid-2" style="gap: 12px; padding-top: 8px; border-top: 1px solid var(--border);">
+        <div class="form-group">
+          <label for="new-subj-username">Tài khoản đăng nhập môn mới</label>
+          <input type="text" class="form-control" id="new-subj-username" placeholder="VD: nguvan" />
+        </div>
+        <div class="form-group">
+          <label for="new-subj-password">Mật khẩu mặc định</label>
+          <input type="text" class="form-control" id="new-subj-password" value="123" />
+        </div>
+      </div>
+      <div class="btn-group" style="justify-content: flex-end; margin-top: 8px;">
+        <button class="btn btn-outline" data-close-modal="modal-add-subject">Hủy</button>
+        <button class="btn btn-primary" id="btn-submit-new-subject">Tạo môn &amp; Tài khoản</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Gửi bộ đề gốc về Admin -->
+  <div class="modal-backdrop" id="modal-submit-admin">
+    <div class="modal-box" style="max-width: 500px;">
+      <div class="card-header">
+        <div class="card-title">📤 Gửi bộ đề gốc về Admin lưu trữ</div>
+        <button class="btn btn-outline btn-sm" data-close-modal="modal-submit-admin">Đóng</button>
+      </div>
+      <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 14px;">
+        Toàn bộ các mã đề vừa bốc (kèm đáp án và kết quả kiểm chứng 0 câu trùng lặp) sẽ được lưu trữ chính thức vào <strong>Kho đề gốc của tài khoản Admin</strong>.
+      </p>
+      <div class="form-group">
+        <label for="submit-admin-note">Ghi chú đợt thi / kỳ thi</label>
+        <input type="text" class="form-control" id="submit-admin-note" placeholder="VD: Đề thi thử tốt nghiệp THPT lần 1 - Học kỳ II" />
+      </div>
+      <div class="btn-group" style="justify-content: flex-end;">
+        <button class="btn btn-outline" data-close-modal="modal-submit-admin">Hủy</button>
+        <button class="btn btn-primary" id="btn-confirm-submit-admin" style="background: #7c3aed;">Xác nhận gửi về Admin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Đổi mật khẩu -->
+  <div class="modal-backdrop" id="modal-change-pw">
+    <div class="modal-box" style="max-width: 420px;">
+      <div class="card-header">
+        <div class="card-title">Đổi mật khẩu tài khoản</div>
+        <button class="btn btn-outline btn-sm" data-close-modal="modal-change-pw">Đóng</button>
+      </div>
+      <div class="form-group">
+        <label for="pw-current">Mật khẩu hiện tại</label>
+        <input type="password" class="form-control" id="pw-current" />
+      </div>
+      <div class="form-group">
+        <label for="pw-new">Mật khẩu mới (tối thiểu 3 ký tự)</label>
+        <input type="password" class="form-control" id="pw-new" />
+      </div>
+      <div class="btn-group" style="justify-content: flex-end;">
+        <button class="btn btn-outline" data-close-modal="modal-change-pw">Hủy</button>
+        <button class="btn btn-primary" id="btn-submit-change-pw">Cập nhật mật khẩu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Local JSZip + App Scripts -->
+  <script src="/vendor/jszip.min.js"></script>
+  <script src="/js/parser.js"></script>
+  <script src="/js/generator.js"></script>
+  <script src="/js/exporter.js"></script>
+  <script src="/js/sample-data.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
